@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gigaplug — Nigeria Data & OTP</title>
+  <style>
+    :root {
+      --purple: #7c3aed;
+      --purple-dark: #5b21b6;
+      --purple-light: #ede9fe;
+      --green: #10b981;
+      --red: #ef4444;
+      --bg: #0f0f1a;
+      --surface: #1a1a2e;
+      --surface2: #16213e;
+      --border: #2d2d4e;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    a { color: var(--purple); text-decoration: none; }
+
+    /* ── Auth overlay ─────────────────────────────────────────────── */
+    #auth-overlay {
+      position: fixed; inset: 0; background: var(--bg);
+      display: flex; align-items: center; justify-content: center; z-index: 999;
+    }
+    .auth-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 40px; width: 100%; max-width: 420px; margin: 16px;
+    }
+    .auth-logo { font-size: 28px; font-weight: 800; color: var(--purple); margin-bottom: 8px; }
+    .auth-tagline { color: var(--text-muted); font-size: 14px; margin-bottom: 28px; }
+    .auth-tabs { display: flex; gap: 4px; margin-bottom: 24px; background: var(--bg); border-radius: 8px; padding: 4px; }
+    .auth-tab { flex: 1; padding: 8px; text-align: center; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all .2s; color: var(--text-muted); border: none; background: none; }
+    .auth-tab.active { background: var(--purple); color: #fff; }
+    .auth-panel { display: none; }
+    .auth-panel.active { display: block; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; font-weight: 500; color: var(--text-muted); margin-bottom: 6px; }
+    input[type="email"], input[type="password"], input[type="text"], input[type="number"], select, textarea {
+      width: 100%; padding: 12px 14px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-size: 15px; outline: none; transition: border-color .2s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--purple); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; transition: all .2s; width: 100%; }
+    .btn-primary { background: var(--purple); color: #fff; }
+    .btn-primary:hover { background: var(--purple-dark); }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-success { background: var(--green); color: #fff; }
+    .btn-danger { background: var(--red); color: #fff; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .msg { padding: 12px 14px; border-radius: 8px; font-size: 14px; margin-bottom: 16px; }
+    .msg-error { background: rgba(239,68,68,.12); border: 1px solid rgba(239,68,68,.3); color: #fca5a5; }
+    .msg-success { background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.3); color: #6ee7b7; }
+    .msg-info { background: rgba(124,58,237,.12); border: 1px solid rgba(124,58,237,.3); color: #c4b5fd; }
+
+    /* ── Main app ─────────────────────────────────────────────────── */
+    #app { display: none; }
+    header {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 60px;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { font-size: 22px; font-weight: 800; color: var(--purple); }
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .balance-chip { background: var(--purple-light); color: var(--purple-dark); padding: 6px 14px; border-radius: 20px; font-size: 14px; font-weight: 700; }
+    .logout-btn { background: none; border: 1px solid var(--border); color: var(--text-muted); padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; transition: all .2s; }
+    .logout-btn:hover { border-color: var(--red); color: var(--red); }
+
+    nav { background: var(--surface2); border-bottom: 1px solid var(--border); display: flex; overflow-x: auto; }
+    .nav-tab { padding: 14px 20px; white-space: nowrap; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text-muted); border-bottom: 2px solid transparent; transition: all .2s; background: none; border-top: none; border-left: none; border-right: none; }
+    .nav-tab.active { color: var(--purple); border-bottom-color: var(--purple); }
+    .nav-tab:hover { color: var(--text); }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Cards ────────────────────────────────────────────────────── */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; }
+    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .stat-card { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+    .stat-label { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+    .stat-value { font-size: 28px; font-weight: 800; }
+    .stat-value.purple { color: var(--purple); }
+    .stat-value.green { color: var(--green); }
+
+    /* ── Tables ───────────────────────────────────────────────────── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; padding: 10px 12px; color: var(--text-muted); font-weight: 500; border-bottom: 1px solid var(--border); }
+    td { padding: 12px 12px; border-bottom: 1px solid rgba(45,45,78,.5); }
+    tr:last-child td { border-bottom: none; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .badge-success { background: rgba(16,185,129,.15); color: #6ee7b7; }
+    .badge-pending { background: rgba(250,204,21,.15); color: #fde68a; }
+    .badge-failed { background: rgba(239,68,68,.15); color: #fca5a5; }
+
+    /* ── Data plans ──────────────────────────────────────────────── */
+    .network-filter { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .network-btn { padding: 6px 16px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); background: var(--surface2); color: var(--text-muted); transition: all .2s; }
+    .network-btn.active { border-color: var(--purple); background: var(--purple); color: #fff; }
+    .plans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+    .plan-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; cursor: pointer; transition: all .2s; }
+    .plan-card:hover { border-color: var(--purple); transform: translateY(-2px); }
+    .plan-card.selected { border-color: var(--purple); background: rgba(124,58,237,.1); }
+    .plan-size { font-size: 22px; font-weight: 800; color: var(--purple); }
+    .plan-validity { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .plan-price { font-size: 18px; font-weight: 700; margin-top: 8px; color: var(--green); }
+
+    /* ── OTP ─────────────────────────────────────────────────────── */
+    .otp-number-display { background: var(--surface2); border: 2px dashed var(--purple); border-radius: 10px; padding: 20px; text-align: center; margin: 16px 0; }
+    .otp-number { font-size: 26px; font-weight: 800; letter-spacing: 3px; color: var(--purple); }
+    .otp-code-display { font-size: 32px; font-weight: 800; letter-spacing: 6px; color: var(--green); margin-top: 8px; }
+    .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(124,58,237,.3); border-top-color: var(--purple); border-radius: 50%; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .poll-status { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-muted); justify-content: center; }
+
+    /* ── Modal ───────────────────────────────────────────────────── */
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 500; display: none; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 32px; width: 100%; max-width: 440px; margin: 16px; }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+
+    /* ── Wallet info ─────────────────────────────────────────────── */
+    .wallet-card { background: linear-gradient(135deg, var(--purple-dark), var(--purple)); border-radius: 16px; padding: 28px; color: #fff; margin-bottom: 20px; }
+    .wallet-balance-label { font-size: 13px; opacity: .8; margin-bottom: 4px; }
+    .wallet-balance-amount { font-size: 40px; font-weight: 800; }
+    .wallet-account { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.2); display: flex; justify-content: space-between; }
+    .wallet-account-label { font-size: 12px; opacity: .7; }
+    .wallet-account-value { font-size: 15px; font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════ AUTH OVERLAY ══════════════════════════════ -->
+<div id="auth-overlay">
+  <div class="auth-box">
+    <div class="auth-logo">⚡ Gigaplug</div>
+    <div class="auth-tagline">Nigeria Data & OTP Verification Platform</div>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Log In</button>
+      <button class="auth-tab" onclick="switchAuthTab('signup')">Sign Up</button>
+    </div>
+
+    <!-- Login panel -->
+    <div id="login-panel" class="auth-panel active">
+      <div id="login-msg" class="msg" style="display:none"></div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" />
+      </div>
+      <button class="btn btn-primary" onclick="doLogin()">Log In</button>
+      <p style="text-align:center;margin-top:16px;font-size:13px;color:var(--text-muted)">
+        No account? <a href="#" onclick="switchAuthTab('signup');return false">Sign up</a>
+      </p>
+    </div>
+
+    <!-- Signup panel -->
+    <div id="signup-panel" class="auth-panel">
+      <div id="signup-msg" class="msg" style="display:none"></div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="signup-email" placeholder="you@example.com" autocomplete="email" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="signup-password" placeholder="min. 6 characters" autocomplete="new-password" />
+      </div>
+      <button class="btn btn-primary" onclick="doSignup()">Create Account</button>
+    </div>
+
+    <!-- OTP verification panel -->
+    <div id="otp-panel" class="auth-panel">
+      <div id="otp-msg" class="msg msg-info">Verification code sent to your email.</div>
+      <div class="form-group">
+        <label>6-Digit Code</label>
+        <input type="text" id="otp-code" placeholder="123456" maxlength="6" style="font-size:24px;letter-spacing:8px;text-align:center" />
+      </div>
+      <button class="btn btn-primary" onclick="doVerifyOtp()">Verify &amp; Activate</button>
+      <p style="text-align:center;margin-top:12px;font-size:13px;color:var(--text-muted)">
+        <a href="#" onclick="switchAuthTab('signup');return false">Re-send code</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ MAIN APP ══════════════════════════════════ -->
+<div id="app">
+  <header>
+    <div class="logo">⚡ Gigaplug</div>
+    <div class="header-right">
+      <div class="balance-chip">₦<span id="header-balance">0.00</span></div>
+      <button class="logout-btn" onclick="doLogout()">Log out</button>
+    </div>
+  </header>
+
+  <nav id="main-nav">
+    <button class="nav-tab active" data-page="dashboard" onclick="showPage('dashboard',this)">Dashboard</button>
+    <button class="nav-tab" data-page="data" onclick="showPage('data',this)">Buy Data</button>
+    <button class="nav-tab" data-page="otp" onclick="showPage('otp',this)">OTP Numbers</button>
+    <button class="nav-tab" data-page="wallet" onclick="showPage('wallet',this)">Wallet</button>
+    <button class="nav-tab" id="admin-tab" style="display:none" data-page="admin" onclick="showPage('admin',this)">Admin</button>
+  </nav>
+
+  <main>
+    <!-- ── Dashboard ────────────────────────────────────────────── -->
+    <div id="page-dashboard" class="page active">
+      <div class="wallet-card">
+        <div class="wallet-balance-label">Available Balance</div>
+        <div class="wallet-balance-amount">₦<span id="dash-balance">0.00</span></div>
+        <div class="wallet-account">
+          <div>
+            <div class="wallet-account-label">Virtual Account</div>
+            <div class="wallet-account-value" id="dash-account-number">—</div>
+          </div>
+          <div>
+            <div class="wallet-account-label">Bank</div>
+            <div class="wallet-account-value" id="dash-bank-name">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card" style="cursor:pointer" onclick="showPage('data',document.querySelector('[data-page=data]'))">
+          <div class="card-title">📶 Buy Data</div>
+          <p style="color:var(--text-muted);font-size:14px">Purchase MTN, GLO, Airtel &amp; 9Mobile data bundles instantly.</p>
+        </div>
+        <div class="card" style="cursor:pointer" onclick="showPage('otp',document.querySelector('[data-page=otp]'))">
+          <div class="card-title">📱 Rent OTP Number</div>
+          <p style="color:var(--text-muted);font-size:14px">Get a virtual phone number for SMS verification on any platform.</p>
+        </div>
+        <div class="card" style="cursor:pointer" onclick="showPage('wallet',document.querySelector('[data-page=wallet]'))">
+          <div class="card-title">💰 Fund Wallet</div>
+          <p style="color:var(--text-muted);font-size:14px">Add funds using SquadCo secure payment.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Buy Data ──────────────────────────────────────────────── -->
+    <div id="page-data" class="page">
+      <div class="card">
+        <div class="card-title">📶 Buy Data Bundle</div>
+        <div id="data-msg" class="msg" style="display:none"></div>
+
+        <div class="network-filter" id="network-filter">
+          <button class="network-btn active" onclick="filterNetwork('ALL',this)">All</button>
+          <button class="network-btn" onclick="filterNetwork('MTN',this)">MTN</button>
+          <button class="network-btn" onclick="filterNetwork('GLO',this)">GLO</button>
+          <button class="network-btn" onclick="filterNetwork('AIRTEL',this)">Airtel</button>
+          <button class="network-btn" onclick="filterNetwork('9MOBILE',this)">9Mobile</button>
+        </div>
+
+        <div id="plans-loading" style="text-align:center;padding:40px;color:var(--text-muted)">Loading plans…</div>
+        <div id="plans-grid" class="plans-grid" style="display:none"></div>
+
+        <div id="purchase-form" style="display:none;margin-top:20px">
+          <div class="form-group">
+            <label>Phone Number</label>
+            <input type="text" id="purchase-phone" placeholder="08012345678" maxlength="11" />
+          </div>
+          <div id="selected-plan-info" style="background:var(--surface2);border-radius:8px;padding:12px;margin-bottom:16px;font-size:14px"></div>
+          <div style="display:flex;gap:10px">
+            <button class="btn btn-secondary" style="width:auto;padding:12px 20px" onclick="clearSelectedPlan()">Cancel</button>
+            <button class="btn btn-primary" onclick="doPurchaseData()">Buy Now</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── OTP Numbers ───────────────────────────────────────────── -->
+    <div id="page-otp" class="page">
+      <div class="card">
+        <div class="card-title">📱 Rent an OTP Number</div>
+        <div id="otp-rent-msg" class="msg" style="display:none"></div>
+
+        <div class="form-group">
+          <label>Country</label>
+          <select id="otp-country"><option value="">Loading countries…</option></select>
+        </div>
+        <div class="form-group">
+          <label>Service / App</label>
+          <select id="otp-app"><option value="">Select country first</option></select>
+        </div>
+        <div id="otp-price-info" style="color:var(--text-muted);font-size:13px;margin-bottom:16px"></div>
+        <button class="btn btn-primary" onclick="doRentOtp()" id="rent-btn">Rent Number</button>
+
+        <!-- Active rental display -->
+        <div id="otp-result" style="display:none;margin-top:24px">
+          <div class="otp-number-display">
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:6px">Your Virtual Number</div>
+            <div class="otp-number" id="rented-number">—</div>
+            <div style="margin-top:12px;font-size:13px;color:var(--text-muted)">Verification Code</div>
+            <div class="otp-code-display" id="rented-code">—</div>
+            <div class="poll-status" id="poll-status" style="margin-top:12px">
+              <div class="spinner"></div>
+              <span>Waiting for SMS…</span>
+            </div>
+          </div>
+          <p style="font-size:12px;color:var(--text-muted);text-align:center">
+            Send an SMS to the number above from your target service. The code appears automatically once received.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Wallet ─────────────────────────────────────────────────── -->
+    <div id="page-wallet" class="page">
+      <div class="wallet-card">
+        <div class="wallet-balance-label">Available Balance</div>
+        <div class="wallet-balance-amount">₦<span id="wallet-balance">0.00</span></div>
+        <div class="wallet-account" style="margin-top:16px;padding-top:12px">
+          <div>
+            <div class="wallet-account-label">Account Number</div>
+            <div class="wallet-account-value" id="wallet-account-number">—</div>
+          </div>
+          <div>
+            <div class="wallet-account-label">Bank</div>
+            <div class="wallet-account-value" id="wallet-bank-name">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">💳 Add Funds</div>
+        <div id="fund-msg" class="msg" style="display:none"></div>
+        <div class="form-group">
+          <label>Amount (NGN)</label>
+          <input type="number" id="fund-amount" placeholder="e.g. 2000" min="100" step="100" />
+        </div>
+        <button class="btn btn-success" onclick="doFundWallet()">Pay with SquadCo</button>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:10px;text-align:center">
+          Payments are processed securely by SquadCo. Funds appear in your wallet within seconds after payment confirmation.
+        </p>
+      </div>
+    </div>
+
+    <!-- ── Admin ──────────────────────────────────────────────────── -->
+    <div id="page-admin" class="page">
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value purple" id="a-users">—</div></div>
+        <div class="stat-card"><div class="stat-label">Total Revenue</div><div class="stat-value green" id="a-revenue">—</div></div>
+        <div class="stat-card"><div class="stat-label">Total Profit</div><div class="stat-value purple" id="a-profit">—</div></div>
+        <div class="stat-card"><div class="stat-label">Wallet Balances</div><div class="stat-value" id="a-balances">—</div></div>
+      </div>
+
+      <!-- Fund a user's wallet -->
+      <div class="card">
+        <div class="card-title">💰 Manual Wallet Credit</div>
+        <div id="admin-fund-msg" class="msg" style="display:none"></div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>User ID</label>
+            <input type="text" id="admin-fund-uid" placeholder="Paste user UUID" />
+          </div>
+          <div class="form-group">
+            <label>Amount (NGN)</label>
+            <input type="number" id="admin-fund-amount" placeholder="e.g. 1000" min="1" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Note (optional)</label>
+          <input type="text" id="admin-fund-note" placeholder="Reason for credit" />
+        </div>
+        <button class="btn btn-primary" style="width:auto" onclick="doAdminFund()">Credit Wallet</button>
+      </div>
+
+      <!-- Pricing tiers -->
+      <div class="card">
+        <div class="card-title">⚙️ Pricing Tiers</div>
+        <div id="admin-tiers-msg" class="msg" style="display:none"></div>
+        <div id="admin-tiers-list"></div>
+        <button class="btn btn-secondary" style="width:auto;margin-top:12px" onclick="saveAdminTiers()">Save Tiers</button>
+      </div>
+
+      <!-- Users table -->
+      <div class="card">
+        <div class="card-title">👥 Users</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Email</th><th>Balance</th><th>Account #</th><th>Joined</th></tr></thead>
+            <tbody id="admin-users-body"><tr><td colspan="4" style="color:var(--text-muted)">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Transactions table -->
+      <div class="card">
+        <div class="card-title">📋 Recent Transactions</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>User</th><th>Type</th><th>Amount</th><th>Profit</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody id="admin-tx-body"><tr><td colspan="6" style="color:var(--text-muted)">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- SquadCo Payment Widget — only loaded once public key is available -->
+<script src="https://checkout.squadco.com/inline.js"></script>
+<script>
+  // SquadCo public key injected server-side (never the secret key)
+  const SQUADCO_PUBLIC_KEY = '{{SQUADCO_PUBLIC_KEY}}';
+
+  // ─── State ─────────────────────────────────────────────────────────
+  let token = localStorage.getItem('gp_token');
+  let userRole = localStorage.getItem('gp_role');
+  let userEmail = localStorage.getItem('gp_email');
+  let selectedPlan = null;
+  let pollInterval = null;
+  let allPlans = [];
+
+  // ─── Helpers ───────────────────────────────────────────────────────
+  async function api(path, opts = {}) {
+    const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(path, { ...opts, headers });
+    const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  function showMsg(id, text, type = 'error') {
+    const el = document.getElementById(id);
+    el.className = `msg msg-${type}`;
+    el.textContent = text;
+    el.style.display = 'block';
+  }
+
+  function hideMsg(id) { document.getElementById(id).style.display = 'none'; }
+
+  function fmt(n) { return Number(n).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+  function dateFmt(s) { return new Date(s).toLocaleDateString('en-NG', { day:'2-digit', month:'short', year:'numeric' }); }
+
+  // ─── Auth ──────────────────────────────────────────────────────────
+  function switchAuthTab(tab) {
+    document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', ['login','signup','otp'][i] === tab));
+    document.querySelectorAll('.auth-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById(`${tab}-panel`).classList.add('active');
+  }
+
+  async function doLogin() {
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    hideMsg('login-msg');
+    if (!email || !password) return showMsg('login-msg', 'Email and password are required');
+    const { ok, data } = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+    if (!ok) return showMsg('login-msg', data.error || 'Login failed');
+    saveSession(data.token, data.role, email);
+    bootApp();
+  }
+
+  async function doSignup() {
+    const email = document.getElementById('signup-email').value.trim();
+    const password = document.getElementById('signup-password').value;
+    hideMsg('signup-msg');
+    if (!email || !password) return showMsg('signup-msg', 'Email and password are required');
+    const { ok, data } = await api('/api/auth/signup', { method: 'POST', body: JSON.stringify({ email, password }) });
+    if (!ok) return showMsg('signup-msg', data.error || 'Signup failed');
+    showMsg('signup-msg', data.message, 'success');
+    switchAuthTab('otp');
+  }
+
+  async function doVerifyOtp() {
+    const email = document.getElementById('signup-email').value.trim();
+    const code = document.getElementById('otp-code').value.trim();
+    hideMsg('otp-msg');
+    if (!code) return showMsg('otp-msg', 'Enter the 6-digit code from your email');
+    const { ok, data } = await api('/api/verify-otp', { method: 'POST', body: JSON.stringify({ email, code }) });
+    if (!ok) return showMsg('otp-msg', data.error || 'Verification failed');
+    saveSession(data.token, data.role, email);
+    bootApp();
+  }
+
+  function saveSession(t, role, email) {
+    token = t; userRole = role; userEmail = email;
+    localStorage.setItem('gp_token', t);
+    localStorage.setItem('gp_role', role);
+    localStorage.setItem('gp_email', email);
+  }
+
+  function doLogout() {
+    token = null; userRole = null; userEmail = null;
+    localStorage.removeItem('gp_token');
+    localStorage.removeItem('gp_role');
+    localStorage.removeItem('gp_email');
+    location.reload();
+  }
+
+  // ─── Boot ──────────────────────────────────────────────────────────
+  function bootApp() {
+    document.getElementById('auth-overlay').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    if (userRole === 'admin') document.getElementById('admin-tab').style.display = 'inline-block';
+    loadWalletBalance();
+    loadDataPlans();
+    loadOtpCountries();
+    if (userRole === 'admin') loadAdminData();
+  }
+
+  function showPage(name, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(`page-${name}`).classList.add('active');
+    if (btn) btn.classList.add('active');
+    if (name === 'wallet') loadWalletBalance();
+    if (name === 'admin') loadAdminData();
+  }
+
+  // ─── Wallet ────────────────────────────────────────────────────────
+  async function loadWalletBalance() {
+    const { ok, data } = await api('/api/wallet/balance');
+    if (!ok) return;
+    const bal = fmt(data.balance);
+    document.getElementById('header-balance').textContent = bal;
+    document.getElementById('dash-balance').textContent = bal;
+    document.getElementById('wallet-balance').textContent = bal;
+    document.getElementById('dash-account-number').textContent = data.accountNumber || '—';
+    document.getElementById('dash-bank-name').textContent = data.bankName || '—';
+    document.getElementById('wallet-account-number').textContent = data.accountNumber || '—';
+    document.getElementById('wallet-bank-name').textContent = data.bankName || '—';
+  }
+
+  // ─── Fund wallet via SquadCo ───────────────────────────────────────
+  function doFundWallet() {
+    const amount = parseFloat(document.getElementById('fund-amount').value);
+    hideMsg('fund-msg');
+    if (!amount || amount < 100) return showMsg('fund-msg', 'Minimum funding amount is ₦100');
+    if (!SQUADCO_PUBLIC_KEY) return showMsg('fund-msg', 'Payment gateway not configured. Contact admin.');
+
+    if (typeof SquadPay === 'undefined') {
+      return showMsg('fund-msg', 'Payment widget failed to load. Check your internet connection.');
+    }
+
+    const payment = new SquadPay({
+      onClose: () => showMsg('fund-msg', 'Payment window closed. Your balance will update after confirmation.', 'info'),
+      onLoad: () => {},
+      onSuccess: () => {
+        showMsg('fund-msg', 'Payment initiated! Your balance will update within a few seconds.', 'success');
+        setTimeout(loadWalletBalance, 3000);
+      },
+      key: SQUADCO_PUBLIC_KEY,
+      email: userEmail,
+      amount: Math.round(amount * 100), // SquadCo expects kobo
+      currency_code: 'NGN',
+    });
+    payment.open();
+  }
+
+  // ─── Data plans ────────────────────────────────────────────────────
+  async function loadDataPlans() {
+    const { ok, data } = await api('/api/data-plans');
+    document.getElementById('plans-loading').style.display = 'none';
+    if (!ok) {
+      document.getElementById('plans-loading').textContent = 'Failed to load plans.';
+      document.getElementById('plans-loading').style.display = 'block';
+      return;
+    }
+    allPlans = data.plans || [];
+    if (data.demo) showMsg('data-msg', 'Showing demo plans — provider keys not configured yet.', 'info');
+    renderPlans('ALL');
+    document.getElementById('plans-grid').style.display = 'grid';
+  }
+
+  function filterNetwork(network, btn) {
+    document.querySelectorAll('.network-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderPlans(network);
+  }
+
+  function renderPlans(network) {
+    const filtered = network === 'ALL' ? allPlans : allPlans.filter(p => p.network === network);
+    const grid = document.getElementById('plans-grid');
+    grid.innerHTML = filtered.map(p => `
+      <div class="plan-card" onclick="selectPlan(${JSON.stringify(p).replace(/"/g,'&quot;')},this)">
+        <div style="font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:4px">${p.network}</div>
+        <div class="plan-size">${p.size}</div>
+        <div class="plan-validity">${p.validity}</div>
+        <div class="plan-price">₦${fmt(p.price)}</div>
+      </div>`).join('') || '<p style="color:var(--text-muted);font-size:14px">No plans available for this network.</p>';
+  }
+
+  function selectPlan(plan, el) {
+    selectedPlan = plan;
+    document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById('selected-plan-info').innerHTML =
+      `<strong>${plan.network} ${plan.size}</strong> · ${plan.validity} · <strong style="color:var(--green)">₦${fmt(plan.price)}</strong>`;
+    document.getElementById('purchase-form').style.display = 'block';
+  }
+
+  function clearSelectedPlan() {
+    selectedPlan = null;
+    document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('selected'));
+    document.getElementById('purchase-form').style.display = 'none';
+  }
+
+  async function doPurchaseData() {
+    if (!selectedPlan) return;
+    const phone = document.getElementById('purchase-phone').value.trim();
+    hideMsg('data-msg');
+    if (!phone || phone.length < 10) return showMsg('data-msg', 'Enter a valid phone number');
+
+    const { ok, data } = await api('/api/wallet/deduct', {
+      method: 'POST',
+      body: JSON.stringify({ amount: selectedPlan.price, service: 'data', details: { phone, planCode: selectedPlan.planCode, network: selectedPlan.network } })
+    });
+
+    if (!ok) return showMsg('data-msg', data.error || 'Purchase failed');
+    showMsg('data-msg', `✅ ${selectedPlan.size} data sent to ${phone}. New balance: ₦${fmt(data.newBalance)}`, 'success');
+    loadWalletBalance();
+    clearSelectedPlan();
+  }
+
+  // ─── OTP Numbers ───────────────────────────────────────────────────
+  async function loadOtpCountries() {
+    const { ok, data } = await api('/api/otp-countries');
+    const sel = document.getElementById('otp-country');
+    if (!ok) { sel.innerHTML = '<option>Failed to load</option>'; return; }
+    const countries = data.countries || {};
+    sel.innerHTML = '<option value="">— Select country —</option>' +
+      Object.entries(countries).map(([k, v]) => `<option value="${k}">${v.name || k}</option>`).join('');
+    sel.onchange = loadOtpApps;
+  }
+
+  async function loadOtpApps() {
+    const country = document.getElementById('otp-country').value;
+    const appSel = document.getElementById('otp-app');
+    if (!country) { appSel.innerHTML = '<option>Select country first</option>'; return; }
+    appSel.innerHTML = '<option>Loading…</option>';
+    const { ok, data } = await api(`/api/otp-apps?country=${encodeURIComponent(country)}`);
+    const apps = data.apps || [];
+    appSel.innerHTML = '<option value="">— Select service —</option>' +
+      apps.map(a => `<option value="${a}">${a}</option>`).join('');
+    const products = data.products || {};
+    appSel.onchange = () => {
+      const app = appSel.value;
+      const p = products[app];
+      document.getElementById('otp-price-info').textContent = p ? `Estimated price: ₦${fmt(p.Price || p.price || 0)} + markup` : '';
+    };
+  }
+
+  async function doRentOtp() {
+    const country = document.getElementById('otp-country').value;
+    const app = document.getElementById('otp-app').value;
+    hideMsg('otp-rent-msg');
+    if (!country || !app) return showMsg('otp-rent-msg', 'Select a country and service');
+
+    document.getElementById('rent-btn').disabled = true;
+    const { ok, data } = await api('/api/otp/rent', { method: 'POST', body: JSON.stringify({ country, app }) });
+    document.getElementById('rent-btn').disabled = false;
+
+    if (!ok) return showMsg('otp-rent-msg', data.error || 'Failed to rent number');
+
+    document.getElementById('rented-number').textContent = data.number || '—';
+    document.getElementById('rented-code').textContent = '—';
+    document.getElementById('poll-status').innerHTML = '<div class="spinner"></div><span>Waiting for SMS…</span>';
+    document.getElementById('otp-result').style.display = 'block';
+    loadWalletBalance();
+
+    startPolling(data.orderId, data.expiresAt);
+  }
+
+  function startPolling(orderId, expiresAt) {
+    if (pollInterval) clearInterval(pollInterval);
+    const maxTime = expiresAt ? new Date(expiresAt).getTime() : Date.now() + 5 * 60 * 1000;
+
+    pollInterval = setInterval(async () => {
+      if (Date.now() > maxTime) {
+        clearInterval(pollInterval);
+        document.getElementById('poll-status').innerHTML = '⏰ Number expired';
+        return;
+      }
+
+      const { ok, data } = await api(`/api/otp/check/${encodeURIComponent(orderId)}`);
+      if (!ok) return;
+
+      if (data.code) {
+        clearInterval(pollInterval);
+        document.getElementById('rented-code').textContent = data.code;
+        document.getElementById('poll-status').innerHTML = '✅ Code received!';
+      } else if (data.status === 'expired' || data.status === 'cancelled') {
+        clearInterval(pollInterval);
+        document.getElementById('poll-status').innerHTML = `Status: ${data.status}`;
+      }
+    }, 5000); // poll every 5 seconds
+  }
+
+  // ─── Admin ─────────────────────────────────────────────────────────
+  async function loadAdminData() {
+    const [statsRes, usersRes, txRes, tiersRes] = await Promise.all([
+      api('/api/admin/stats'),
+      api('/api/admin/users'),
+      api('/api/admin/transactions?limit=50'),
+      api('/api/otp-pricing-tiers'),
+    ]);
+
+    if (statsRes.ok) {
+      const s = statsRes.data;
+      document.getElementById('a-users').textContent = s.totalUsers;
+      document.getElementById('a-revenue').textContent = '₦' + fmt(s.totalRevenue);
+      document.getElementById('a-profit').textContent = '₦' + fmt(s.totalProfit);
+      document.getElementById('a-balances').textContent = '₦' + fmt(s.totalWalletBalance);
+    }
+
+    if (usersRes.ok) {
+      const users = usersRes.data.users || [];
+      document.getElementById('admin-users-body').innerHTML = users.map(u => `
+        <tr>
+          <td>${u.email}<br><small style="color:var(--text-muted);font-size:11px">${u.id}</small></td>
+          <td style="color:var(--green)">₦${fmt(u.balance)}</td>
+          <td>${u.accountNumber || '—'}</td>
+          <td>${dateFmt(u.createdAt)}</td>
+        </tr>`).join('') || '<tr><td colspan="4" style="color:var(--text-muted)">No users found</td></tr>';
+    }
+
+    if (txRes.ok) {
+      const txs = txRes.data.transactions || [];
+      document.getElementById('admin-tx-body').innerHTML = txs.map(t => `
+        <tr>
+          <td style="font-size:12px">${t.userEmail || '—'}</td>
+          <td>${t.type}</td>
+          <td>₦${fmt(t.amount)}</td>
+          <td style="color:var(--green)">₦${fmt(t.profit)}</td>
+          <td><span class="badge badge-${t.status === 'success' ? 'success' : t.status === 'pending' ? 'pending' : 'failed'}">${t.status}</span></td>
+          <td style="font-size:12px">${dateFmt(t.createdAt)}</td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--text-muted)">No transactions</td></tr>';
+    }
+
+    if (tiersRes.ok) {
+      const tiers = tiersRes.data.tiers || [];
+      document.getElementById('admin-tiers-list').innerHTML = tiers.map(t => `
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
+          <input data-tier-id="${t.id}" data-field="name" type="text" value="${t.name}" style="flex:1" placeholder="Tier name" />
+          <input data-tier-id="${t.id}" data-field="markup_percent" type="number" value="${t.markup_percent}" style="width:100px" placeholder="Markup %" step="0.5" />
+          <span style="color:var(--text-muted);font-size:13px">%</span>
+        </div>`).join('') || '<p style="color:var(--text-muted);font-size:14px">No pricing tiers found</p>';
+    }
+  }
+
+  async function saveAdminTiers() {
+    hideMsg('admin-tiers-msg');
+    const inputs = document.querySelectorAll('#admin-tiers-list input');
+    const tiersMap = {};
+    inputs.forEach(inp => {
+      const id = inp.dataset.tierId;
+      if (!tiersMap[id]) tiersMap[id] = { id };
+      tiersMap[id][inp.dataset.field] = inp.value;
+    });
+    const tiers = Object.values(tiersMap);
+    const { ok, data } = await api('/api/admin/pricing-tiers', { method: 'PUT', body: JSON.stringify({ tiers }) });
+    if (!ok) return showMsg('admin-tiers-msg', data.error || 'Failed to save');
+    showMsg('admin-tiers-msg', `✅ Saved ${data.count} tier(s)`, 'success');
+  }
+
+  async function doAdminFund() {
+    hideMsg('admin-fund-msg');
+    const userId = document.getElementById('admin-fund-uid').value.trim();
+    const amount = parseFloat(document.getElementById('admin-fund-amount').value);
+    const note = document.getElementById('admin-fund-note').value.trim();
+    if (!userId || !amount) return showMsg('admin-fund-msg', 'User ID and amount are required');
+    const { ok, data } = await api('/api/wallet/fund', { method: 'POST', body: JSON.stringify({ userId, amount, note }) });
+    if (!ok) return showMsg('admin-fund-msg', data.error || 'Failed to fund wallet');
+    showMsg('admin-fund-msg', `✅ ₦${fmt(amount)} credited. New balance: ₦${fmt(data.newBalance)}`, 'success');
+    loadAdminData();
+  }
+
+  // ─── Init ──────────────────────────────────────────────────────────
+  if (token) {
+    // Verify token is still valid
+    api('/api/wallet/balance').then(({ ok }) => {
+      if (ok) bootApp();
+      else { token = null; localStorage.clear(); }
+    });
+  }
+
+  // Enter key submits forms
+  document.getElementById('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  document.getElementById('signup-password').addEventListener('keydown', e => { if (e.key === 'Enter') doSignup(); });
+  document.getElementById('otp-code').addEventListener('keydown', e => { if (e.key === 'Enter') doVerifyOtp(); });
+</script>
+</body>
+</html>

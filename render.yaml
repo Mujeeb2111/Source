@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: gigaplug
+    env: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: OTP_ENCRYPTION_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CLUBKONNECT_USERID
+        sync: false
+      - key: CLUBKONNECT_API_KEY
+        sync: false
+      - key: 5SIM_API_KEY
+        sync: false
+      - key: SQUADCO_PUBLIC_KEY
+        sync: false
+      - key: SQUADCO_SECRET_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false
